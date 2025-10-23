@@ -1,0 +1,160 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AI Weather Dashboard - Demo</title>
+  <style>
+    :root {
+      --bg: #071021;
+      --card: #0f2a3a;
+      --accent: #00ffff;
+      color-scheme: dark;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Roboto,Arial;background:linear-gradient(180deg,var(--bg),#0b1620);color:#e6f7f7;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px;}
+    .app{max-width:860px;width:100%;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:14px;padding:22px;box-shadow:0 8px 30px rgba(0,0,0,0.6);border:1px solid rgba(0,255,255,0.06)}
+    h1{margin:0 0 12px;font-size:20px;color:var(--accent)}
+    .controls{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+    input[type="text"]{padding:10px 12px;border-radius:10px;border:none;background:#071826;color:#e6f7f7;min-width:200px}
+    button{padding:10px 14px;border-radius:10px;border:none;background:var(--accent);color:#001;height:42px;font-weight:700;cursor:pointer}
+    .card{display:flex;align-items:center;gap:20px;background:var(--card);padding:18px;border-radius:12px;border:1px solid rgba(0,255,255,0.04)}
+    .temp{font-size:48px;font-weight:800}
+    .meta{font-size:14px;color:#cbe9e9}
+    .sky{font-size:18px}
+    .animated-sky{height:100px;width:160px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#10293b,#2a5871);color:rgba(255,255,255,0.9);font-weight:700}
+    .small{font-size:13px;color:#bfecec}
+    .note{margin-top:12px;color:#9fe0e0;font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>🌤 AI Weather Dashboard (Demo)</h1>
+
+    <div class="controls">
+      <input id="cityInput" type="text" placeholder="Enter city (e.g., London)" value="New Delhi">
+      <button id="fetchBtn">Get Weather</button>
+      <button id="geoBtn">Use My Location</button>
+    </div>
+
+    <div id="result" class="card" aria-live="polite">
+      <div>
+        <div class="animated-sky" id="skyBox">--</div>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="temp" id="temp">--°C</div>
+          <div>
+            <div class="sky" id="desc">--</div>
+            <div class="meta" id="city">--</div>
+          </div>
+        </div>
+        <div style="margin-top:8px">
+          <div class="small">Humidity: <span id="humidity">--</span></div>
+          <div class="small">Wind: <span id="wind">--</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note">Tip: For live API results, get a free API key from <span style="color:var(--accent)">openweathermap.org</span> and paste it into the script's <code>API_KEY</code> variable.</div>
+  </div>
+
+  <script>
+    // ====== CONFIG ======
+    // Get your API key at https://openweathermap.org/api and paste below.
+    // If left empty, demo sample data will be shown.
+    const API_KEY = ''; // <-- PUT YOUR OPENWEATHER API KEY HERE (or leave blank to see demo)
+    const units = 'metric';
+
+    const dom = {
+      cityInput: document.getElementById('cityInput'),
+      fetchBtn: document.getElementById('fetchBtn'),
+      geoBtn: document.getElementById('geoBtn'),
+      temp: document.getElementById('temp'),
+      desc: document.getElementById('desc'),
+      city: document.getElementById('city'),
+      humidity: document.getElementById('humidity'),
+      wind: document.getElementById('wind'),
+      skyBox: document.getElementById('skyBox')
+    };
+
+    // sample fallback data so demo works without API key
+    const SAMPLE = {
+      name: 'New Delhi, IN',
+      main: { temp: 30, humidity: 45 },
+      wind: { speed: 3.5 },
+      weather: [{ main:'Clear', description:'clear sky' }]
+    };
+
+    function render(data){
+      const t = Math.round(data.main.temp);
+      dom.temp.textContent = t + '°C';
+      dom.desc.textContent = data.weather[0].description;
+      dom.city.textContent = data.name;
+      dom.humidity.textContent = data.main.humidity + '%';
+      dom.wind.textContent = (data.wind.speed || 0) + ' m/s';
+      // simple animated sky based on weather main
+      const m = data.weather[0].main.toLowerCase();
+      if(m.includes('cloud')) dom.skyBox.textContent = '☁️ Cloudy';
+      else if(m.includes('rain')) dom.skyBox.textContent = '🌧 Rainy';
+      else if(m.includes('clear')) dom.skyBox.textContent = '☀️ Clear';
+      else if(m.includes('snow')) dom.skyBox.textContent = '❄️ Snow';
+      else dom.skyBox.textContent = data.weather[0].main;
+    }
+
+    async function fetchWeatherByCity(city){
+      if(!API_KEY){
+        // demo fallback
+        SAMPLE.name = city + ' (demo)';
+        render(SAMPLE);
+        return;
+      }
+      try{
+        const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&units=${units}&appid=${API_KEY}`;
+        const res = await fetch(url);
+        if(!res.ok) throw new Error('City not found');
+        const data = await res.json();
+        render(data);
+      }catch(e){
+        alert('Error fetching weather: ' + e.message);
+      }
+    }
+
+    async function fetchWeatherByCoords(lat, lon){
+      if(!API_KEY){
+        SAMPLE.name = 'Your location (demo)';
+        render(SAMPLE);
+        return;
+      }
+      try{
+        const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=${units}&appid=${API_KEY}`;
+        const res = await fetch(url);
+        if(!res.ok) throw new Error('Location weather fetch failed');
+        const data = await res.json();
+        render(data);
+      }catch(e){
+        alert('Error fetching weather: ' + e.message);
+      }
+    }
+
+    dom.fetchBtn.addEventListener('click', () => {
+      const city = dom.cityInput.value.trim();
+      if(!city){ alert('Enter a city name'); return; }
+      fetchWeatherByCity(city);
+    });
+
+    dom.geoBtn.addEventListener('click', () => {
+      if(!navigator.geolocation){ alert('Geolocation not supported'); return; }
+      navigator.geolocation.getCurrentPosition(pos => {
+        fetchWeatherByCoords(pos.coords.latitude, pos.coords.longitude);
+      }, err => { alert('Location error: ' + err.message) });
+    });
+
+    // initial demo load
+    window.addEventListener('load', () => {
+      const initial = dom.cityInput.value || 'London';
+      fetchWeatherByCity(initial);
+    });
+  </script>
+</body>
+</html>
